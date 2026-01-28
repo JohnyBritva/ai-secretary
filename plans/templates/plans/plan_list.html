@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Мои планы</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 30px;
+        }
+        .sidebar {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .main-content {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .plan-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .plan-card:hover {
+            background: #f0f8ff;
+            border-color: #007bff;
+        }
+        .plan-card.active {
+            background: #e3f2fd;
+            border-color: #007bff;
+        }
+        .task-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        .task-item:last-child {
+            border-bottom: none;
+        }
+        .priority-high { border-left: 4px solid #dc3545; }
+        .priority-medium { border-left: 4px solid #ffc107; }
+        .priority-low { border-left: 4px solid #28a745; }
+        .status-badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-right: 10px;
+        }
+        .status-todo { background: #6c757d; color: white; }
+        .status-in_progress { background: #17a2b8; color: white; }
+        .status-done { background: #28a745; color: white; }
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <h1>📋 Мои планы</h1>
+    
+    <div class="container">
+        <!-- Сайдбар со списком планов -->
+        <div class="sidebar">
+            <h3>Все планы</h3>
+            <a href="{% url 'plan_detail' today_plan.id %}" class="btn btn-primary" style="margin-bottom: 20px; display: block; text-align: center;">
+                📅 Сегодня: {{ today_plan.title }}
+            </a>
+            
+            {% for plan in plans %}
+                <div class="plan-card {% if plan.id == today_plan.id %}active{% endif %}">
+                    <a href="{% url 'plan_detail' plan.id %}" style="text-decoration: none; color: inherit;">
+                        <strong>{{ plan.title }}</strong>
+                        <div style="font-size: 12px; color: #666;">
+                            {{ plan.get_plan_type_display }}
+                            • {{ plan.tasks.count }} задач
+                            {% if plan.is_completed %}• ✅{% endif %}
+                        </div>
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Основной контент -->
+        <div class="main-content">
+            <h2>🎯 Сегодняшний план</h2>
+            <p><strong>Название:</strong> {{ today_plan.title }}</p>
+            <p><strong>Тип:</strong> {{ today_plan.get_plan_type_display }}</p>
+            
+            <div style="margin: 20px 0;">
+                <a href="{% url 'plan_detail' today_plan.id %}" class="btn btn-success">
+                    ✏️ Редактировать план
+                </a>
+                <a href="/chat/" class="btn btn-primary">
+                    🤖 Попросить AI помочь с планом
+                </a>
+            </div>
+            
+            <h3>Задачи на сегодня:</h3>
+            {% for task in today_plan.tasks.all %}
+                <div class="task-item priority-{{ task.priority }}">
+                    <span class="status-badge status-{{ task.status }}">
+                        {{ task.get_status_display }}
+                    </span>
+                    <strong>{{ task.title }}</strong>
+                    <span style="margin-left: auto; color: #666;">
+                        Приоритет: {{ task.get_priority_display }}
+                    </span>
+                </div>
+            {% empty %}
+                <p>Нет задач. Добавьте первую!</p>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

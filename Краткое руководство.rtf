@@ -1,0 +1,409 @@
+{\rtf1\ansi\deff0\nouicompat{\fonttbl{\f0\fnil\fcharset204 Calibri;}{\f1\fnil Calibri;}{\f2\fnil\fcharset1 Segoe UI Symbol;}{\f3\fnil\fcharset0 Calibri;}{\f4\fnil\fcharset1 Cambria Math;}{\f5\fnil\fcharset1 Segoe UI Symbol;}}
+{\colortbl ;\red0\green0\blue255;}
+{\*\generator Riched20 10.0.19041}{\*\mmathPr\mmathFont4\mwrapIndent1440 }\viewkind4\uc1 
+\pard\sa200\sl276\slmult1\f0\fs22\lang1049\'ce\'f2\'eb\'e8\'f7\'ed\'ee! \'c4\'e0\'e2\'e0\'e9 \'f0\'e0\'e7\'e1\'e5\'f0\'b8\'ec \'ea\'e0\'e6\'e4\'f3\'fe \'f2\'e5\'f5\'ed\'ee\'eb\'ee\'e3\'e8\'fe \'ef\'ee\'e4\'f0\'ee\'e1\'ed\'ee \f1\emdash  \f0\'ea\'e0\'ea \'ee\'ed\'e8 \'f0\'e0\'e1\'ee\'f2\'e0\'fe\'f2 \'e8 \'ea\'e0\'ea \'e8\'ed\'f2\'e5\'e3\'f0\'e8\'f0\'f3\'fe\'f2\'f1\'ff \'f1 Django.\par
+\par
+## \f2\u-10180?\u-8284?\f3\lang1033  **1. \f0\lang1049\'c3\'ee\'eb\'ee\'f1\'ee\'e2\'ee\'e9 \'e2\'e2\'ee\'e4/\'e2\'fb\'e2\'ee\'e4 \'e2 \'e2\'e5\'e1\'e5**\par
+\par
+### **\'c2\'e0\'f0\'e8\'e0\'ed\'f2 A: Web Speech API (\'e1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'ee, \'e2 \'e1\'f0\'e0\'f3\'e7\'e5\'f0\'e5)**\par
+```javascript\par
+// frontend.js - \'f0\'e0\'e1\'ee\'f2\'e0\'e5\'f2 \'d2\'ce\'cb\'dc\'ca\'ce \'e2 Chrome/Edge\par
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;\par
+const recognition = new SpeechRecognition();\par
+\par
+recognition.lang = 'ru-RU';  // \'d0\'f3\'f1\'f1\'ea\'e8\'e9 \'ff\'e7\'fb\'ea\par
+recognition.continuous = false;  // \'ce\'e4\'ed\'e0 \'f4\'f0\'e0\'e7\'e0\par
+\par
+// \'cd\'e0\'f7\'e0\'eb\'ee \'e7\'e0\'ef\'e8\'f1\'e8\par
+document.getElementById('record-btn').onclick = () => \{\par
+    recognition.start();\par
+\};\par
+\par
+// \'cf\'ee\'eb\'f3\'f7\'e5\'ed\'e8\'e5 \'f0\'e5\'e7\'f3\'eb\'fc\'f2\'e0\'f2\'e0\par
+recognition.onresult = (event) => \{\par
+    const text = event.results[0][0].transcript;\par
+    // \'ce\'f2\'ef\'f0\'e0\'e2\'eb\'ff\'e5\'ec \'f2\'e5\'ea\'f1\'f2 \'ed\'e0 \'f1\'e5\'f0\'e2\'e5\'f0 Django\par
+    fetch('/api/process-voice-text/', \{\par
+        method: 'POST',\par
+        body: JSON.stringify(\{text: text\}),\par
+        headers: \{'Content-Type': 'application/json'\}\par
+    \});\par
+\};\par
+\par
+// \'ce\'f8\'e8\'e1\'ea\'e8\par
+recognition.onerror = (event) => \{\par
+    console.error('Speech recognition error', event.error);\par
+\};\par
+```\par
+\par
+**\'cf\'eb\'fe\'f1\'fb:**\par
+- \'c1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'ee\par
+- \'cd\'e5 \'ed\'f3\'e6\'e5\'ed \'f1\'e5\'f0\'e2\'e5\'f0\'ed\'fb\'e9 \'ee\'e1\'f0\'e0\'e1\'ee\'f2\'f7\'e8\'ea\par
+- \'d0\'e0\'e1\'ee\'f2\'e0\'e5\'f2 \'f1\'f0\'e0\'e7\'f3\par
+\par
+**\'cc\'e8\'ed\'f3\'f1\'fb:**\par
+- \'d2\'ee\'eb\'fc\'ea\'ee Chrome/Edge\par
+- \'d2\'f0\'e5\'e1\'f3\'e5\'f2 HTTPS\par
+- \'ca\'e0\'f7\'e5\'f1\'f2\'e2\'ee \'f0\'e0\'f1\'ef\'ee\'e7\'ed\'e0\'e2\'e0\'ed\'e8\'ff \'f1\'f0\'e5\'e4\'ed\'e5\'e5\par
+\par
+### **\'c2\'e0\'f0\'e8\'e0\'ed\'f2 B: \'d1\'e5\'f0\'e2\'e5\'f0\'ed\'e0\'ff \'ee\'e1\'f0\'e0\'e1\'ee\'f2\'ea\'e0 (Whisper \'ee\'f2 OpenAI)**\par
+```python\par
+# views.py\par
+import openai\par
+from django.core.files.storage import FileSystemStorage\par
+\par
+def upload_audio(request):\par
+    if request.method == 'POST' and request.FILES['audio']:\par
+        audio_file = request.FILES['audio']\par
+        \par
+        # \'d1\'ee\'f5\'f0\'e0\'ed\'ff\'e5\'ec \'e2\'f0\'e5\'ec\'e5\'ed\'ed\'ee\par
+        fs = FileSystemStorage()\par
+        filename = fs.save(audio_file.name, audio_file)\par
+        \par
+        # \'ce\'f2\'ef\'f0\'e0\'e2\'eb\'ff\'e5\'ec \'e2 Whisper API\par
+        with open(fs.path(filename), 'rb') as f:\par
+            transcript = openai.Audio.transcribe(\par
+                model="whisper-1",\par
+                file=f,\par
+                language="ru"\par
+            )\par
+        \par
+        # \'d3\'e4\'e0\'eb\'ff\'e5\'ec \'e2\'f0\'e5\'ec\'e5\'ed\'ed\'fb\'e9 \'f4\'e0\'e9\'eb\par
+        fs.delete(filename)\par
+        \par
+        return JsonResponse(\{'text': transcript['text']\})\par
+```\par
+\par
+**\'d1\'f2\'ee\'e8\'ec\'ee\'f1\'f2\'fc:** ~$0.006 \'e7\'e0 \'ec\'e8\'ed\'f3\'f2\'f3 \'e0\'f3\'e4\'e8\'ee\par
+\par
+### **\'c2\'e0\'f0\'e8\'e0\'ed\'f2 C: \'cb\'ee\'ea\'e0\'eb\'fc\'ed\'e0\'ff \'ec\'ee\'e4\'e5\'eb\'fc (\'e1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'ee, \'ed\'ee \'f1\'eb\'ee\'e6\'ed\'ee)**\par
+```python\par
+# \'d3\'f1\'f2\'e0\'ed\'ee\'e2\'ea\'e0 \'eb\'ee\'ea\'e0\'eb\'fc\'ed\'ee\'e3\'ee Whisper\par
+# pip install git+https://github.com/openai/whisper.git\par
+\par
+import whisper\par
+\par
+model = whisper.load_model("base")  # small, medium, large\par
+\par
+def transcribe_locally(audio_path):\par
+    result = model.transcribe(audio_path, language="ru")\par
+    return result["text"]\par
+```\par
+\par
+**\'cf\'eb\'fe\'f1\'fb:** \'c1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'ee \'ef\'ee\'f1\'eb\'e5 \'f3\'f1\'f2\'e0\'ed\'ee\'e2\'ea\'e8  \par
+**\'cc\'e8\'ed\'f3\'f1\'fb:** \'d2\'f0\'e5\'e1\'f3\'e5\'f2 GPU \'e4\'eb\'ff \'f1\'ea\'ee\'f0\'ee\'f1\'f2\'e8, \'ec\'ed\'ee\'e3\'ee \'ec\'e5\'f1\'f2\'e0 \'ed\'e0 \'e4\'e8\'f1\'ea\'e5\par
+\par
+## \f2\u-10178?\u-8938?\f3\lang1033  **2. AI API \f0\lang1049\'e4\'eb\'ff \'e4\'e8\'e0\'eb\'ee\'e3\'ee\'e2**\par
+\par
+### **OpenAI GPT (\'f1\'e0\'ec\'fb\'e9 \'ef\'ee\'ef\'f3\'eb\'ff\'f0\'ed\'fb\'e9)**\par
+```python\par
+# settings.py\par
+OPENAI_API_KEY = "your-key-here"\par
+\par
+# ai_service.py\par
+import openai\par
+\par
+def get_ai_response(user_message, context):\par
+    response = openai.ChatCompletion.create(\par
+        model="gpt-3.5-turbo",  # \'e8\'eb\'e8 gpt-4\par
+        messages=[\par
+            \{"role": "system", "content": "\'d2\'fb \'ef\'ee\'ec\'ee\'f9\'ed\'e8\'ea \'e4\'eb\'ff \'ef\'eb\'e0\'ed\'e8\'f0\'ee\'e2\'e0\'ed\'e8\'ff \'e4\'ed\'ff."\},\par
+            \{"role": "user", "content": user_message\}\par
+        ],\par
+        temperature=0.7,\par
+        max_tokens=500\par
+    )\par
+    return response.choices[0].message.content\par
+\par
+# \'d1\'f2\'ee\'e8\'ec\'ee\'f1\'f2\'fc: GPT-3.5: $0.002/1K tokens, GPT-4: $0.03-0.06/1K tokens\par
+```\par
+\par
+### **Yandex GPT (\'e4\'e5\'f8\'e5\'e2\'eb\'e5, \'eb\'f3\'f7\'f8\'e5 \'e4\'eb\'ff \'f0\'f3\'f1\'f1\'ea\'ee\'e3\'ee)**\par
+```python\par
+import requests\par
+\par
+def yandex_gpt(prompt):\par
+    headers = \{\par
+        "Authorization": f"Api-Key \{YANDEX_API_KEY\}",\par
+        "Content-Type": "application/json"\par
+    \}\par
+    \par
+    data = \{\par
+        "modelUri": "gpt://\{folder-id\}/yandexgpt-lite",\par
+        "completionOptions": \{\par
+            "stream": False,\par
+            "temperature": 0.6,\par
+            "maxTokens": "2000"\par
+        \},\par
+        "messages": [\par
+            \{"role": "user", "text": prompt\}\par
+        ]\par
+    \}\par
+    \par
+    response = requests.post(\par
+        "{{\field{\*\fldinst{HYPERLINK https://llm.api.cloud.yandex.net/foundationModels/v1/completion }}{\fldrslt{https://llm.api.cloud.yandex.net/foundationModels/v1/completion\ul0\cf0}}}}\f0\fs22 ",\par
+        headers=headers,\par
+        json=data\par
+    )\par
+    \par
+    return response.json()['result']['alternatives'][0]['message']['text']\par
+\par
+# \'d1\'f2\'ee\'e8\'ec\'ee\'f1\'f2\'fc: ~$0.0015/1K tokens\par
+```\par
+\par
+### **\'c1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'fb\'e5 \'e2\'e0\'f0\'e8\'e0\'ed\'f2\'fb:**\par
+1. **Hugging Face Inference API** - \'e1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'fb\'e5 \'ec\'ee\'e4\'e5\'eb\'e8\par
+2. **Ollama** - \'eb\'ee\'ea\'e0\'eb\'fc\'ed\'fb\'e9 \'e7\'e0\'ef\'f3\'f1\'ea \'ec\'ee\'e4\'e5\'eb\'e5\'e9\par
+3. **Google Gemini API** - \'e5\'f1\'f2\'fc \'e1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'fb\'e9 \'eb\'e8\'ec\'e8\'f2\par
+\par
+## \f2\u-10179?\u-8975?\f3\lang1033  **3. Telegram Bot API**\par
+\par
+### **\f0\lang1049\'c0\'f0\'f5\'e8\'f2\'e5\'ea\'f2\'f3\'f0\'e0 \'e1\'ee\'f2\'e0:**\par
+```\par
+Telegram User \f4\u8594?\f3  Telegram Servers \f4\u8594?\f3  \f0\lang1049\'d2\'e2\'ee\'e9 \'f1\'e5\'f0\'e2\'e5\'f0 (Django)\par
+      \f4\u8595?\f3                                 \f4\u8595?\f3\par
+   \f0\lang1049\'c2\'e8\'e4\'e8\'f2 \'f1\'ee\'ee\'e1\'f9\'e5\'ed\'e8\'e5              \'cf\'ee\'eb\'f3\'f7\'e0\'e5\'f2 webhook\par
+      \f4\u8595?\f3                                 \f4\u8595?\f3\par
+   \f0\lang1049\'ce\'f2\'ef\'f0\'e0\'e2\'eb\'ff\'e5\'f2 \'ee\'f2\'e2\'e5\'f2            \'ce\'e1\'f0\'e0\'e1\'e0\'f2\'fb\'e2\'e0\'e5\'f2, \'ee\'f2\'e2\'e5\'f7\'e0\'e5\'f2\par
+```\par
+\par
+### **\'c2\'e0\'f0\'e8\'e0\'ed\'f2 A: Long Polling (\'ef\'f0\'ee\'f9\'e5 \'e4\'eb\'ff \'ed\'e0\'f7\'e0\'eb\'e0)**\par
+```python\par
+# telegram_bot.py (\'ee\'f2\'e4\'e5\'eb\'fc\'ed\'fb\'e9 \'ef\'f0\'ee\'f6\'e5\'f1\'f1)\par
+import telebot\par
+import threading\par
+from django.core.management.base import BaseCommand\par
+\par
+bot = telebot.TeleBot('TOKEN')\par
+\par
+class Command(BaseCommand):\par
+    def handle(self, *args, **options):\par
+        # \'c7\'e0\'ef\'f3\'f1\'ea\'e0\'e5\'ec \'e1\'ee\'f2\'e0 \'e2 \'ee\'f2\'e4\'e5\'eb\'fc\'ed\'ee\'ec \'ef\'ee\'f2\'ee\'ea\'e5\par
+        threading.Thread(target=bot.polling, daemon=True).start()\par
+        \par
+@bot.message_handler(commands=['start'])\par
+def send_welcome(message):\par
+    bot.reply_to(message, "\'cf\'f0\'e8\'e2\'e5\'f2! \'df \'ef\'ee\'ec\'ee\'e3\'f3 \'f1\'ef\'eb\'e0\'ed\'e8\'f0\'ee\'e2\'e0\'f2\'fc \'f2\'e2\'ee\'e9 \'e4\'e5\'ed\'fc.")\par
+\par
+@bot.message_handler(content_types=['text'])\par
+def handle_text(message):\par
+    # \'ce\'f2\'ef\'f0\'e0\'e2\'eb\'ff\'e5\'ec \'e2 Django \'e4\'eb\'ff \'ee\'e1\'f0\'e0\'e1\'ee\'f2\'ea\'e8 AI\par
+    response = requests.post(\par
+        '{{\field{\*\fldinst{HYPERLINK http://localhost:8000/api/process-message/ }}{\fldrslt{http://localhost:8000/api/process-message/\ul0\cf0}}}}\f0\fs22 ',\par
+        json=\{'user_id': message.from_user.id, 'text': message.text\}\par
+    )\par
+    bot.reply_to(message, response.json()['ai_response'])\par
+\par
+@bot.message_handler(content_types=['voice'])\par
+def handle_voice(message):\par
+    # \'d1\'ea\'e0\'f7\'e8\'e2\'e0\'e5\'ec \'e3\'ee\'eb\'ee\'f1\'ee\'e2\'ee\'e5\par
+    file_info = bot.get_file(message.voice.file_id)\par
+    downloaded_file = bot.download_file(file_info.file_path)\par
+    \par
+    # \'d1\'ee\'f5\'f0\'e0\'ed\'ff\'e5\'ec \'e8 \'ee\'f2\'ef\'f0\'e0\'e2\'eb\'ff\'e5\'ec \'ed\'e0 \'f0\'e0\'f1\'ef\'ee\'e7\'ed\'e0\'e2\'e0\'ed\'e8\'e5\par
+    with open('temp.ogg', 'wb') as f:\par
+        f.write(downloaded_file)\par
+    \par
+    # \'ca\'ee\'ed\'e2\'e5\'f0\'f2\'e8\'f0\'f3\'e5\'ec \'e2 WAV \'e8 \'ee\'f2\'ef\'f0\'e0\'e2\'eb\'ff\'e5\'ec \'e2 Whisper\par
+    # ... \'ee\'e1\'f0\'e0\'e1\'ee\'f2\'ea\'e0 ...\par
+```\par
+\par
+### **\'c2\'e0\'f0\'e8\'e0\'ed\'f2 B: Webhooks (\'ef\'f0\'ee\'f4\'e5\'f1\'f1\'e8\'ee\'ed\'e0\'eb\'fc\'ed\'ee)**\par
+```python\par
+# urls.py\par
+from django.urls import path\par
+from . import telegram_views\par
+\par
+urlpatterns = [\par
+    path('telegram/webhook/', telegram_views.webhook, name='telegram_webhook'),\par
+]\par
+\par
+# views.py\par
+import telebot\par
+from django.views.decorators.csrf import csrf_exempt\par
+from django.http import HttpResponse\par
+\par
+bot = telebot.TeleBot('TOKEN')\par
+\par
+@csrf_exempt\par
+def webhook(request):\par
+    if request.method == 'POST':\par
+        json_str = request.body.decode('UTF-8')\par
+        update = telebot.types.Update.de_json(json_str)\par
+        bot.process_new_updates([update])\par
+        return HttpResponse('OK')\par
+    return HttpResponse('Method not allowed')\par
+\par
+# \'cd\'e0\'f1\'f2\'f0\'ee\'e9\'ea\'e0 webhook (\'e2\'fb\'ef\'ee\'eb\'ed\'e8\'f2\'fc \'ee\'e4\'e8\'ed \'f0\'e0\'e7)\par
+# bot.set_webhook(url='https://\'e2\'e0\'f8-\'f1\'e0\'e9\'f2.com/telegram/webhook/')\par
+```\par
+\par
+### **\'ce\'e1\'f0\'e0\'e1\'ee\'f2\'ea\'e0 \'e3\'ee\'eb\'ee\'f1\'ee\'e2\'fb\'f5 \'e2 Telegram:**\par
+```python\par
+import subprocess\par
+import os\par
+\par
+def convert_ogg_to_wav(ogg_path, wav_path):\par
+    """\'ca\'ee\'ed\'e2\'e5\'f0\'f2\'e8\'f0\'f3\'e5\'ec OGG (Telegram) \'e2 WAV (\'e4\'eb\'ff Whisper)"""\par
+    command = [\par
+        'ffmpeg', '-i', ogg_path,\par
+        '-acodec', 'pcm_s16le',\par
+        '-ac', '1', '-ar', '16000',\par
+        wav_path, '-y'\par
+    ]\par
+    subprocess.run(command, check=True)\par
+\par
+@bot.message_handler(content_types=['voice'])\par
+def handle_voice(message):\par
+    # 1. \'d1\'ea\'e0\'f7\'e8\'e2\'e0\'e5\'ec\par
+    file_info = bot.get_file(message.voice.file_id)\par
+    ogg_data = bot.download_file(file_info.file_path)\par
+    \par
+    # 2. \'d1\'ee\'f5\'f0\'e0\'ed\'ff\'e5\'ec \'e2\'f0\'e5\'ec\'e5\'ed\'ed\'ee\par
+    ogg_path = f"temp_\{message.message_id\}.ogg"\par
+    wav_path = f"temp_\{message.message_id\}.wav"\par
+    \par
+    with open(ogg_path, 'wb') as f:\par
+        f.write(ogg_data)\par
+    \par
+    # 3. \'ca\'ee\'ed\'e2\'e5\'f0\'f2\'e8\'f0\'f3\'e5\'ec\par
+    convert_ogg_to_wav(ogg_path, wav_path)\par
+    \par
+    # 4. \'d0\'e0\'f1\'ef\'ee\'e7\'ed\'e0\'b8\'ec\par
+    with open(wav_path, 'rb') as f:\par
+        transcript = openai.Audio.transcribe("whisper-1", f)\par
+    \par
+    # 5. \'ce\'f7\'e8\'f9\'e0\'e5\'ec\par
+    os.remove(ogg_path)\par
+    os.remove(wav_path)\par
+    \par
+    # 6. \'ce\'f2\'ef\'f0\'e0\'e2\'eb\'ff\'e5\'ec \'f2\'e5\'ea\'f1\'f2 \'e2 AI\par
+    ai_response = get_ai_response(transcript['text'])\par
+    bot.reply_to(message, ai_response)\par
+```\par
+\par
+## \f2\u-10179?\u-8937?\f3\lang1033  **\f0\lang1049\'c8\'ed\'f2\'e5\'e3\'f0\'e0\'f6\'e8\'ff \'e2\'f1\'e5\'e3\'ee \'e2\'ec\'e5\'f1\'f2\'e5:**\par
+\par
+### **Django \'f1\'f2\'f0\'f3\'ea\'f2\'f3\'f0\'e0:**\par
+```\par
+project/\par
+\f5\u9500?\u9472?\u9472?\f3\lang1033  ai/\par
+\f5\u9474?\f3    \f5\u9500?\u9472?\u9472?\f3  services.py          # AI \f0\lang1049\'eb\'ee\'e3\'e8\'ea\'e0 (OpenAI/Yandex GPT)\par
+\f5\u9474?\f3\lang1033    \f5\u9492?\u9472?\u9472?\f3  voice.py            # \f0\lang1049\'ce\'e1\'f0\'e0\'e1\'ee\'f2\'ea\'e0 \'e3\'ee\'eb\'ee\'f1\'e0\par
+\f5\u9500?\u9472?\u9472?\f3\lang1033  telegram/\par
+\f5\u9474?\f3    \f5\u9500?\u9472?\u9472?\f3  bot.py              # \f0\lang1049\'cb\'ee\'e3\'e8\'ea\'e0 \'e1\'ee\'f2\'e0\par
+\f5\u9474?\f3\lang1033    \f5\u9492?\u9472?\u9472?\f3  webhooks.py         # Webhook \f0\lang1049\'ee\'e1\'f0\'e0\'e1\'ee\'f2\'f7\'e8\'ea\'e8\par
+\f5\u9500?\u9472?\u9472?\f3\lang1033  plans/\par
+\f5\u9474?\f3    \f5\u9500?\u9472?\u9472?\f3  models.py           # \f0\lang1049\'cf\'eb\'e0\'ed\'fb, \'e7\'e0\'e4\'e0\'f7\'e8\par
+\f5\u9474?\f3\lang1033    \f5\u9492?\u9472?\u9472?\f3  views.py            # API \f0\lang1049\'e4\'eb\'ff \'ef\'eb\'e0\'ed\'ee\'e2\par
+\f5\u9492?\u9472?\u9472?\f3\lang1033  users/\par
+    \f5\u9500?\u9472?\u9472?\f3  models.py           # \f0\lang1049\'cf\'ee\'eb\'fc\'e7\'ee\'e2\'e0\'f2\'e5\'eb\'e8, \'ef\'ee\'e4\'ef\'e8\'f1\'ea\'e8\par
+    \f5\u9492?\u9472?\u9472?\f3\lang1033  views.py            # \f0\lang1049\'d0\'e5\'e3\'e8\'f1\'f2\'f0\'e0\'f6\'e8\'ff, \'e0\'f3\'f2\'e5\'ed\'f2\'e8\'f4\'e8\'ea\'e0\'f6\'e8\'ff\par
+```\par
+\par
+### **\'cf\'f0\'e8\'ec\'e5\'f0 \'ef\'ee\'eb\'ed\'ee\'e3\'ee workflow:**\par
+```python\par
+# views.py - \'ee\'e1\'f0\'e0\'e1\'ee\'f2\'ea\'e0 \'f1\'ee\'ee\'e1\'f9\'e5\'ed\'e8\'ff\par
+def process_message(request):\par
+    data = json.loads(request.body)\par
+    user_id = data['user_id']\par
+    text = data['text']\par
+    \par
+    # 1. \'cf\'ee\'eb\'f3\'f7\'e0\'e5\'ec \'ef\'ee\'eb\'fc\'e7\'ee\'e2\'e0\'f2\'e5\'eb\'ff\par
+    user = User.objects.get(telegram_id=user_id)\par
+    \par
+    # 2. \'cf\'f0\'ee\'e2\'e5\'f0\'ff\'e5\'ec \'eb\'e8\'ec\'e8\'f2\'fb \'ef\'ee\'e4\'ef\'e8\'f1\'ea\'e8\par
+    if not check_limits(user, 'ai_requests'):\par
+        return JsonResponse(\{'error': '\'cb\'e8\'ec\'e8\'f2 \'e8\'f1\'f7\'e5\'f0\'ef\'e0\'ed'\})\par
+    \par
+    # 3. \'cf\'ee\'eb\'f3\'f7\'e0\'e5\'ec \'ea\'ee\'ed\'f2\'e5\'ea\'f1\'f2 (\'ef\'ee\'f1\'eb\'e5\'e4\'ed\'e8\'e5 \'ef\'eb\'e0\'ed\'fb)\par
+    recent_plans = Plan.objects.filter(user=user).order_by('-created_at')[:5]\par
+    context = format_context(recent_plans)\par
+    \par
+    # 4. \'ce\'f2\'ef\'f0\'e0\'e2\'eb\'ff\'e5\'ec \'e2 AI\par
+    ai_response = get_ai_response_with_context(text, context)\par
+    \par
+    # 5. \'d1\'ee\'f5\'f0\'e0\'ed\'ff\'e5\'ec \'e2 \'e8\'f1\'f2\'ee\'f0\'e8\'fe\par
+    ChatHistory.objects.create(\par
+        user=user,\par
+        user_message=text,\par
+        ai_response=ai_response\par
+    )\par
+    \par
+    # 6. \'c5\'f1\'eb\'e8 \'fd\'f2\'ee \'ea\'ee\'ec\'e0\'ed\'e4\'e0 \'ef\'eb\'e0\'ed\'e8\'f0\'ee\'e2\'e0\'ed\'e8\'ff - \'f1\'ee\'e7\'e4\'e0\'b8\'ec \'ef\'eb\'e0\'ed\par
+    if is_planning_command(text):\par
+        plan = create_plan_from_ai_response(user, ai_response)\par
+        ai_response += f"\\n\\n\'cf\'eb\'e0\'ed \'f1\'ee\'e7\'e4\'e0\'ed! ID: \{plan.id\}"\par
+    \par
+    return JsonResponse(\{'ai_response': ai_response\})\par
+```\par
+\par
+## \f2\u-10179?\u-9040?\f3\lang1033  **\f0\lang1049\'d1\'f2\'ee\'e8\'ec\'ee\'f1\'f2\'fc \'fd\'ea\'f1\'ef\'eb\'f3\'e0\'f2\'e0\'f6\'e8\'e8 (\'ef\'f0\'e8\'ec\'e5\'f0):**\par
+\par
+| \'ca\'ee\'ec\'ef\'ee\'ed\'e5\'ed\'f2 | \'d1\'f2\'ee\'e8\'ec\'ee\'f1\'f2\'fc \'e2 \'ec\'e5\'f1\'ff\'f6 | \'c4\'eb\'ff 1000 \'ef\'ee\'eb\'fc\'e7\'ee\'e2\'e0\'f2\'e5\'eb\'e5\'e9 |\par
+|-----------|-------------------|------------------------|\par
+| OpenAI GPT-3.5 | $0.002/1K tokens | ~$50-100 |\par
+| Whisper (\'f0\'e0\'f1\'ef\'ee\'e7\'ed\'e0\'e2\'e0\'ed\'e8\'e5) | $0.006/\'ec\'e8\'ed\'f3\'f2\'e0 | ~$30 |\par
+| \'d5\'ee\'f1\'f2\'e8\'ed\'e3 (VPS) | $10-20 | $20 |\par
+| Telegram Bot API | \'c1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'ee | \'c1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'ee |\par
+| **\'c8\'f2\'ee\'e3\'ee** | **~$100-150** | |\par
+\par
+## \f2\u-10179?\u-8576?\f3\lang1033  **\f0\lang1049\'cf\'ee\'f8\'e0\'e3\'ee\'e2\'fb\'e9 \'ef\'eb\'e0\'ed \'f0\'e5\'e0\'eb\'e8\'e7\'e0\'f6\'e8\'e8:**\par
+\par
+### **\'cd\'e5\'e4\'e5\'eb\'ff 1: \'c1\'e0\'e7\'ee\'e2\'fb\'e9 Django + AI \'f7\'e0\'f2**\par
+1. \'cd\'e0\'f1\'f2\'f0\'ee\'e8\'f2\'fc Django \'ef\'f0\'ee\'e5\'ea\'f2\par
+2. \'d1\'e4\'e5\'eb\'e0\'f2\'fc \'f2\'e5\'ea\'f1\'f2\'ee\'e2\'fb\'e9 \'f7\'e0\'f2 \'f1 OpenAI/Yandex GPT\par
+3. \'cf\'f0\'ee\'f1\'f2\'e0\'ff \'f0\'e5\'e3\'e8\'f1\'f2\'f0\'e0\'f6\'e8\'ff \'ef\'ee\'eb\'fc\'e7\'ee\'e2\'e0\'f2\'e5\'eb\'e5\'e9\par
+\par
+### **\'cd\'e5\'e4\'e5\'eb\'ff 2: \'cf\'eb\'e0\'ed\'e8\'f0\'ee\'e2\'e0\'ed\'e8\'e5 + \'c1\'c4**\par
+1. \'cc\'ee\'e4\'e5\'eb\'e8 \'e4\'eb\'ff \'ef\'eb\'e0\'ed\'ee\'e2 \'e8 \'e7\'e0\'e4\'e0\'f7\par
+2. AI \'ef\'f0\'ee\'ec\'ef\'f2\'fb \'e4\'eb\'ff \'ef\'eb\'e0\'ed\'e8\'f0\'ee\'e2\'e0\'ed\'e8\'ff\par
+3. \'d1\'ee\'f5\'f0\'e0\'ed\'e5\'ed\'e8\'e5 \'e8\'f1\'f2\'ee\'f0\'e8\'e8\par
+\par
+### **\'cd\'e5\'e4\'e5\'eb\'ff 3: \'c3\'ee\'eb\'ee\'f1\'ee\'e2\'ee\'e9 \'e2\'e2\'ee\'e4 (\'e2\'e5\'e1)**\par
+1. Web Speech API \'ed\'e0 \'f4\'f0\'ee\'ed\'f2\'e5\'ed\'e4\'e5\par
+2. \'c8\'eb\'e8 \'f1\'e5\'f0\'e2\'e5\'f0\'ed\'fb\'e9 Whisper\par
+3. \'c0\'f3\'e4\'e8\'ee \'e7\'e0\'e3\'f0\'f3\'e7\'ea\'e0/\'e2\'ee\'f1\'ef\'f0\'ee\'e8\'e7\'e2\'e5\'e4\'e5\'ed\'e8\'e5\par
+\par
+### **\'cd\'e5\'e4\'e5\'eb\'ff 4: Telegram \'e1\'ee\'f2**\par
+1. \'cd\'e0\'f1\'f2\'f0\'ee\'e9\'ea\'e0 \'e1\'ee\'f2\'e0\par
+2. \'c8\'ed\'f2\'e5\'e3\'f0\'e0\'f6\'e8\'ff \'f1 Django API\par
+3. \'ce\'e1\'f0\'e0\'e1\'ee\'f2\'ea\'e0 \'e3\'ee\'eb\'ee\'f1\'ee\'e2\'fb\'f5 \'e2 Telegram\par
+\par
+### **\'cd\'e5\'e4\'e5\'eb\'ff 5: \'cc\'ee\'ed\'e5\'f2\'e8\'e7\'e0\'f6\'e8\'ff + \'ef\'ee\'eb\'e8\'f0\'ee\'e2\'ea\'e0**\par
+1. \'d1\'e8\'f1\'f2\'e5\'ec\'e0 \'ef\'ee\'e4\'ef\'e8\'f1\'ee\'ea\par
+2. \'cb\'e8\'ec\'e8\'f2\'fb \'e4\'eb\'ff \'e1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'fb\'f5 \'ef\'ee\'eb\'fc\'e7\'ee\'e2\'e0\'f2\'e5\'eb\'e5\'e9\par
+3. \'d3\'eb\'f3\'f7\'f8\'e5\'ed\'e8\'e5 \'e4\'e8\'e7\'e0\'e9\'ed\'e0\par
+\par
+## \f2\u-10179?\u-8998?\f3\lang1033  **\f0\lang1049\'d0\'e5\'f1\'f3\'f0\'f1\'fb \'e4\'eb\'ff \'f1\'f2\'e0\'f0\'f2\'e0:**\par
+\par
+### **\'c1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'fb\'e5 API \'ea\'eb\'fe\'f7\'e8:**\par
+1. **Telegram Bot Token**: @BotFather \'e2 Telegram\par
+2. **OpenAI**: $5 \'ed\'e0\'f7\'e0\'eb\'fc\'ed\'ee\'e3\'ee \'ea\'f0\'e5\'e4\'e8\'f2\'e0\par
+3. **Yandex Cloud**: 4000\f3\u8381? \f0\'ed\'e0\'f7\'e0\'eb\'fc\'ed\'ee\'e3\'ee \'e3\'f0\'e0\'ed\'f2\'e0\par
+4. **Hugging Face**: \'e1\'e5\'f1\'ef\'eb\'e0\'f2\'ed\'fb\'e5 \'ec\'ee\'e4\'e5\'eb\'e8\par
+\par
+### **\'c1\'e8\'e1\'eb\'e8\'ee\'f2\'e5\'ea\'e8:**\par
+```bash\par
+# \'ce\'f1\'ed\'ee\'e2\'ed\'fb\'e5\par
+pip install django djangorestframework python-telegram-bot openai\par
+\par
+# \'c4\'eb\'ff \'e3\'ee\'eb\'ee\'f1\'e0\par
+pip install SpeechRecognition pydub  # \'e4\'eb\'ff Web Speech API\par
+# \'e8\'eb\'e8\par
+pip install openai-whisper  # \'e4\'eb\'ff \'f1\'e5\'f0\'e2\'e5\'f0\'ed\'ee\'e9 \'ee\'e1\'f0\'e0\'e1\'ee\'f2\'ea\'e8\par
+\par
+# \'c4\'eb\'ff \'f0\'e0\'e1\'ee\'f2\'fb \'f1 \'e0\'f3\'e4\'e8\'ee\par
+pip install ffmpeg-python\par
+```\par
+\par
+## \f5\u10067?\f3\lang1033  **\f0\lang1049\'d7\'f2\'ee \'f5\'ee\'f7\'e5\'f8\'fc \'ef\'ee\'ef\'f0\'ee\'e1\'ee\'e2\'e0\'f2\'fc \'ef\'e5\'f0\'e2\'fb\'ec?**\par
+\par
+1. **\'cf\'f0\'ee\'f1\'f2\'ee\'e9 \'f2\'e5\'ea\'f1\'f2\'ee\'e2\'fb\'e9 \'f7\'e0\'f2 \'f1 AI** (\'f1\'e0\'ec\'fb\'e9 \'e1\'fb\'f1\'f2\'f0\'fb\'e9 \'f1\'f2\'e0\'f0\'f2)\par
+2. **Telegram \'e1\'ee\'f2 \'e1\'e5\'e7 \'e3\'ee\'eb\'ee\'f1\'e0** (\'ef\'f0\'e0\'ea\'f2\'e8\'f7\'ed\'ee)\par
+3. **\'c3\'ee\'eb\'ee\'f1\'ee\'e2\'ee\'e9 \'e8\'ed\'f2\'e5\'f0\'f4\'e5\'e9\'f1 \'ed\'e0 \'f1\'e0\'e9\'f2\'e5** (\'f1\'e0\'ec\'ee\'e5 \'e2\'ef\'e5\'f7\'e0\'f2\'eb\'ff\'fe\'f9\'e5\'e5)\par
+4. **\'d1\'e8\'f1\'f2\'e5\'ec\'f3 \'ef\'eb\'e0\'ed\'e8\'f0\'ee\'e2\'e0\'ed\'e8\'ff** (\'ee\'f1\'ed\'ee\'e2\'ed\'e0\'ff \'f4\'e8\'f7\'e0)\par
+\par
+\'c2\'fb\'e1\'e5\'f0\'e8 \'ee\'e4\'e8\'ed \'ea\'ee\'ec\'ef\'ee\'ed\'e5\'ed\'f2 \'e8 \'ed\'e0\'f7\'ed\'b8\'ec \'f1 \'ed\'e5\'e3\'ee!\f3\lang1033\par
+}
+ 
